@@ -78,7 +78,7 @@ namespace Config {
     inline std::vector<std::string> remoteUrlTemplates;
 
     // [stats]
-    inline bool statsEnableApi = false;
+    inline bool statsEnableApi = true;
 
     // [update] - managed externally by NotiTools desktop client.
     inline bool updateEnabled = false;

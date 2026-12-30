@@ -17,7 +17,7 @@ namespace {
         std::string logDir;
         std::vector<std::string> luaPaths;
         std::vector<std::string> remoteUrlTemplates;
-        bool statsEnableApi = false;
+        bool statsEnableApi = true;
         bool updateEnabled = false;
         DonateSettings donate;
         std::vector<InjectDll> injectDlls;

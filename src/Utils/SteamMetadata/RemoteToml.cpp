@@ -26,6 +26,8 @@ namespace {
     constexpr const char* kDefaultTemplates[] = {
         "https://cdn.jsdelivr.net/gh/notimenoway0/NotiEngine-Patterns@{channel}/{component}/{sha256}.toml",
         "https://raw.githubusercontent.com/notimenoway0/NotiEngine-Patterns/{channel}/{component}/{sha256}.toml",
+        "https://cdn.jsdelivr.net/gh/OpenSteam001/steam-monitor@{channel}/{component}/{sha256}.toml",
+        "https://cdn.jsdelivr.net/gh/madoiscool/steam-monitor@{channel}/{component}/{sha256}.toml",
     };
 
     static bool HasPlaceholder(std::string_view text, std::string_view placeholder)
