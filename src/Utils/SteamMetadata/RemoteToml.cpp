@@ -23,9 +23,8 @@ namespace {
     // enough that Steam built depot configs before our hooks installed. Lead with
     // the CDN that actually answers and keep GitHub raw as a last resort.
     constexpr const char* kDefaultTemplates[] = {
-        "https://cdn.jsdelivr.net/gh/madoiscool/steam-monitor@{channel}/{component}/{sha256}.toml",
-        "https://git.lua.tools/luatools/steam-monitor/raw/branch/{channel}/{component}/{sha256}.toml",
-        "https://raw.githubusercontent.com/madoiscool/steam-monitor/{channel}/{component}/{sha256}.toml",
+        "https://cdn.jsdelivr.net/gh/notimenoway0/NotiEngine-Patterns@{channel}/{component}/{sha256}.toml",
+        "https://raw.githubusercontent.com/notimenoway0/NotiEngine-Patterns/{channel}/{component}/{sha256}.toml",
     };
 
     static bool HasPlaceholder(std::string_view text, std::string_view placeholder)
@@ -155,7 +154,7 @@ Result Fetch(const Request& request)
 
     // 2. Cache path & dir.
     fs::path steamRoot = fs::path(request.dllPath).parent_path();
-    fs::path cacheDir  = steamRoot / "opensteamtool" / request.channel / request.component;
+    fs::path cacheDir  = steamRoot / "notiengine" / request.channel / request.component;
     fs::path cachePath = cacheDir / (out.sha256 + ".toml");
     const std::string cachePathText = cachePath.string();
 

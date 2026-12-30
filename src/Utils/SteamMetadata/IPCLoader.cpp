@@ -139,16 +139,16 @@ namespace {
     static void ShowMissingPopup(const std::string& sha256)
     {
         SteamDiagnostics::ShowWarning(
-            "OpenSteamTool - IPC spec missing",
-            "OpenSteamTool: IPC spec file not found.\n\n"
-            "IPC interception is disabled for this session; pattern-based "
-            "hooks are unaffected.\n\n"
-            "You can:\n"
-            "  1. Wait for the next upstream publish and restart Steam.\n"
-            "  2. Drop a matching TOML at:\n"
-            "       <Steam>\\opensteamtool\\ipc\\steamclient\\" + sha256 + ".toml\n"
-            "  3. Check upstream:\n"
-            "       https://github.com/madoiscool/steam-monitor/tree/ipc/steamclient");
+            "NotiEngine - IPC verisi eksik",
+            "NotiEngine: IPC spec dosyası bulunamadı.\n\n"
+            "Bu oturum için IPC yakalama devre dışı; pattern tabanlı "
+            "kancalar normal çalışmaya devam eder.\n\n"
+            "Çözüm:\n"
+            "  1. Güncelleme yayınlanınca Steam'i yeniden başlatın.\n"
+            "  2. Eşleşen TOML dosyasını şu konuma koyun:\n"
+            "       <Steam>\\notiengine\\ipc\\steamclient\\" + sha256 + ".toml\n"
+            "  3. Kontrol edin:\n"
+            "       https://github.com/notimenoway0/NotiEngine-Patterns/tree/ipc/steamclient");
     }
 
 } // namespace

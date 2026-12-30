@@ -34,7 +34,7 @@ jobs:
           $ErrorActionPreference = 'Continue'
           $ver  = "${{ github.event.inputs.version }}"
           $repo = "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          $hash = (Get-FileHash ".\build\Release\OpenSteamTool.dll" -Algorithm SHA256).Hash.ToLower()
+          $hash = (Get-FileHash ".\build\Release\NotiEngine.dll" -Algorithm SHA256).Hash.ToLower()
 
           git clone --branch updates --single-branch $repo pub
           if (-not (Test-Path pub/.git)) {   # first run: create the orphan branch
@@ -46,20 +46,20 @@ jobs:
             Pop-Location
           }
 
-          $dir = "pub/opensteamtool/$ver"
+          $dir = "pub/notiengine/$ver"
           New-Item -ItemType Directory -Force $dir | Out-Null
-          Copy-Item ".\build\Release\OpenSteamTool.dll" "$dir/OpenSteamTool.dll" -Force
-          [IO.File]::WriteAllText((Resolve-Path $dir).Path + "/OpenSteamTool.dll.sha256", $hash)
+          Copy-Item ".\build\Release\NotiEngine.dll" "$dir/NotiEngine.dll" -Force
+          [IO.File]::WriteAllText((Resolve-Path $dir).Path + "/NotiEngine.dll.sha256", $hash)
           $lines = @(
             "version = `"$ver`""
-            "path    = `"opensteamtool/$ver/OpenSteamTool.dll`""
+            "path    = `"notiengine/$ver/NotiEngine.dll`""
             "sha256  = `"$hash`""
           )
-          Set-Content -Path "pub/opensteamtool/latest.toml" -Value $lines -Encoding ascii
+          Set-Content -Path "pub/notiengine/latest.toml" -Value $lines -Encoding ascii
 
           Push-Location pub
           git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -m "opensteamtool $ver"
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -m "notiengine $ver"
           git push origin updates
           Pop-Location
 
@@ -70,7 +70,7 @@ jobs:
         run: |
           try {
             Invoke-WebRequest -UseBasicParsing `
-              "https://purge.jsdelivr.net/gh/madoiscool/BetterSteamTools@updates/opensteamtool/latest.toml" | Out-Null
+              "https://purge.jsdelivr.net/gh/notimenoway0/NotiEngine@updates/notiengine/latest.toml" | Out-Null
           } catch { Write-Host "jsDelivr purge failed (non-fatal): $_" }
 
       - name: Build Debug
@@ -78,12 +78,12 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenSteamTool-Release
+          name: NotiEngine-Release
           path: build/Release/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenSteamTool-Debug
+          name: NotiEngine-Debug
           path: build/Debug/
 
       - name: Generate changelog
@@ -103,10 +103,10 @@ jobs:
           git push origin ${{ github.event.inputs.version }}
 
       - name: Package Release
-        run: 7z a OpenSteamTool-${{ github.event.inputs.version }}-Release.zip ".\build\Release\*" -mx5
+        run: 7z a NotiEngine-${{ github.event.inputs.version }}-Release.zip ".\build\Release\*" -mx5
 
       - name: Package Debug
-        run: 7z a OpenSteamTool-${{ github.event.inputs.version }}-Debug.zip ".\build\Debug\*" -mx5
+        run: 7z a NotiEngine-${{ github.event.inputs.version }}-Debug.zip ".\build\Debug\*" -mx5
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
@@ -119,11 +119,11 @@ jobs:
 
             ## Installation
 
-            Download `OpenSteamTool-${{ github.event.inputs.version }}-Release.zip` (or the `-Debug` variant if you need logging to `<steam>/opensteamtool directory`).
+            Download `NotiEngine-${{ github.event.inputs.version }}-Release.zip` (or the `-Debug` variant if you need logging to `<steam>/notiengine directory`).
 
-            Extract and copy `dwmapi.dll`, `xinput1_4.dll` and `OpenSteamTool.dll` to your Steam root directory (e.g. `C:\Program Files (x86)\Steam`).
+            Extract and copy `dwmapi.dll`, `xinput1_4.dll` and `NotiEngine.dll` to your Steam root directory (e.g. `C:\Program Files (x86)\Steam`).
 
             Create a Lua config directory (for example `C:\Program Files (x86)\Steam\config\stplug-in`) and place your Lua scripts there.
           files: |
-            OpenSteamTool-${{ github.event.inputs.version }}-Release.zip
-            OpenSteamTool-${{ github.event.inputs.version }}-Debug.zip
+            NotiEngine-${{ github.event.inputs.version }}-Release.zip
+            NotiEngine-${{ github.event.inputs.version }}-Debug.zip

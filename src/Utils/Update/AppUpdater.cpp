@@ -27,7 +27,7 @@ namespace {
     constexpr size_t kMinDllBytes = 200 * 1024;
     constexpr size_t kMaxDllBytes = 8 * 1024 * 1024;
 
-    constexpr const char* kPointerPath = "opensteamtool/latest.toml";
+    constexpr const char* kPointerPath = "notiengine/latest.toml";
 
     bool EqualsIgnoreCase(std::string_view a, std::string_view b)
     {

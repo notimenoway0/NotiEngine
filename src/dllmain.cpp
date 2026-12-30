@@ -32,7 +32,7 @@ bool InitializeSteamComponents()
     sprintf_s(SteamUIPath,     kRuntimePathCapacity, "%s\\steamui.dll",        SteamInstallPath);
     sprintf_s(DiversionPath,   kRuntimePathCapacity, "%s\\bin\\diversion.dll", SteamInstallPath);
     sprintf_s(LuaDir,          kRuntimePathCapacity, "%s\\config\\stplug-in",  SteamInstallPath);
-    sprintf_s(ConfigPath,      kRuntimePathCapacity, "%s\\opensteamtool.toml", SteamInstallPath);
+    sprintf_s(ConfigPath,      kRuntimePathCapacity, "%s\\notiengine.toml", SteamInstallPath);
     
     client_hModule = OSTPlatform::DynamicLibrary::Load(SteamclientPath);
     if (!client_hModule) {
@@ -55,7 +55,7 @@ bool InitializeSteamComponents()
 // any of that from inside DllMain (loader lock).
 static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule) {
     Log::Init(selfModule);
-    LOG_INFO("OpenSteamTool init thread started");
+    LOG_INFO("NotiEngine init thread started");
 
     if (!InitializeSteamComponents()) {
         LOG_ERROR("InitializeSteamComponents failed");
@@ -110,7 +110,7 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
 
     // Register the bst:// URI scheme so the website can drive code redemption via this
     // DLL (rundll32 handler). HKCU, no admin; idempotent.
-    TokeerBridge::RegisterUriScheme(std::string(SteamInstallPath) + "\\OpenSteamTool.dll");
+    TokeerBridge::RegisterUriScheme(std::string(SteamInstallPath) + "\\NotiEngine.dll");
 
     // Optional self-update check. Runs on its own detached thread so the network
     // round-trip never delays hook installation; a staged DLL applies next launch.
@@ -122,7 +122,7 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
 #ifdef OST_ENABLE_UPDATER
     if (Config::GetUpdateEnabled()) {
         OSTPlatform::Thread::StartDetached([] () -> uint32_t {
-            const std::string self = std::string(SteamInstallPath) + "\\OpenSteamTool.dll";
+            const std::string self = std::string(SteamInstallPath) + "\\NotiEngine.dll";
             AppUpdater::CleanupStagedBackup(self);
 
             const AppUpdater::CheckResult upd = AppUpdater::Check();
@@ -130,9 +130,9 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
             if (!AppUpdater::DownloadAndStage(upd, self)) return 0;
 
             const bool restart = OSTPlatform::Dialog::ShowConfirm(
-                "BetterSteamTools Updated!",
+                "NotiEngine Güncellendi!",
                 upd.oldVersion + " -> " + upd.newVersion +
-                "\n\nRestart Steam now to apply?");
+                "\n\nGüncellemeyi uygulamak için Steam yeniden başlatılsın mı?");
             if (restart) AppUpdater::RestartSteam();
             return 0;
         });
@@ -141,7 +141,7 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
     LOG_INFO("Self-updater not compiled in (OST_ENABLE_UPDATER=OFF)");
 #endif
 
-    LOG_INFO("OpenSteamTool init complete");
+    LOG_INFO("NotiEngine init complete");
     return 0;
 }
 

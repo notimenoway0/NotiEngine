@@ -149,18 +149,18 @@ static void ShowDownloadFailedPopup(const std::string& dllName,
                                     const std::string& component)
 {
     SteamDiagnostics::ShowWarning(
-        "OpenSteamTool - Unsupported Steam Version",
-        "OpenSteamTool: signature file not found for " + dllName + ".\n\n"
-        "Hooks that depend on " + dllName + " are disabled for this session; "
-        "other modules are unaffected.\n\n"
-        "You can:\n"
-        "  1. Wait for the next signature update, then restart Steam.\n"
-        "  2. Drop a matching TOML at:\n"
-        "       <Steam>\\opensteamtool\\pattern\\" + component + "\\" + sha256 + ".toml\n"
-        "  3. Check upstream:\n"
-        "       https://github.com/madoiscool/steam-monitor/tree/pattern/" + component + "\n"
-        "  4. Report the diagnostics below:\n"
-        "       https://github.com/madoiscool/BetterSteamTools/issues");
+        "NotiEngine - Desteklenmeyen Steam Sürümü",
+        "NotiEngine: " + dllName + " için imza dosyası bulunamadı.\n\n"
+        "Bu oturumda " + dllName + " tabanlı kancalar devre dışı bırakıldı; "
+        "diğer modüller çalışmaya devam eder.\n\n"
+        "Çözüm:\n"
+        "  1. Yeni imza güncellemesini bekleyip Steam'i yeniden başlatın.\n"
+        "  2. Eşleşen TOML dosyasını şu konuma koyun:\n"
+        "       <Steam>\\notiengine\\pattern\\" + component + "\\" + sha256 + ".toml\n"
+        "  3. Kontrol edin:\n"
+        "       https://github.com/notimenoway0/NotiEngine-Patterns/tree/pattern/" + component + "\n"
+        "  4. Hata bildirimi:\n"
+        "       https://github.com/notimenoway0/NotiEngine/issues");
 }
 
 } // namespace
@@ -279,13 +279,13 @@ void ReportMissingFunctions()
     g_missingFunctions.clear();
 
     SteamDiagnostics::ShowWarning(
-        "OpenSteamTool - Missing Signatures",
-        "OpenSteamTool: some functions could not be located.\n\n"
-        "The following functions were not found in the signature file:\n" +
+        "NotiEngine - Eksik İmzalar",
+        "NotiEngine: bazı fonksiyonlar bulunamadı.\n\n"
+        "İmza dosyasında bulunamayan fonksiyonlar:\n" +
         list +
-        "\nHooks for these functions are disabled for this session.\n\n"
-        "Please report this at:\n"
-        "https://github.com/madoiscool/BetterSteamTools/issues");
+        "\nBu oturumda ilgili kancalar devre dışı.\n\n"
+        "Bildirmek için:\n"
+        "https://github.com/notimenoway0/NotiEngine/issues");
 }
 
 } // namespace PatternLoader

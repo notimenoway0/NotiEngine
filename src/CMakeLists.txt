@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenSteamTool VERSION 1.0.0 LANGUAGES C CXX)
+project(NotiEngine VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 11)
-set(OPENSTEAMTOOL_VERSION "${PROJECT_VERSION}" CACHE STRING "Version string embedded into OpenSteamTool.dll")
+set(OPENSTEAMTOOL_VERSION "${PROJECT_VERSION}" CACHE STRING "Version string embedded into NotiEngine.dll")
 
 # Allow CMAKE_MSVC_RUNTIME_LIBRARY to control runtime selection for all targets,
 # including dependencies pulled in via FetchContent.
@@ -97,8 +97,8 @@ add_subdirectory(OSTPlatform)
 # All Windows-only by construction (PE DLL hijacking + Win32 hooking).
 # ---------------------------------------------------------------------------
 
-# OpenSteamTool — the hook DLL injected into Steam (always 64-bit).
-add_library(OpenSteamTool SHARED
+# NotiEngine — the hook DLL injected into Steam (always 64-bit).
+add_library(NotiEngine SHARED
     dllmain.cpp
 
     # Shared utilities
@@ -158,13 +158,13 @@ add_library(OpenSteamTool SHARED
 )
 
 # Header search path — per-config include directory
-target_include_directories(OpenSteamTool PRIVATE
+target_include_directories(NotiEngine PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}/generated
     ${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>
 )
 
-target_link_libraries(OpenSteamTool PRIVATE
+target_link_libraries(NotiEngine PRIVATE
     OSTPlatform
     lua_static
     $<$<CONFIG:Debug>:libprotobuf>
@@ -175,7 +175,7 @@ target_link_libraries(OpenSteamTool PRIVATE
 )
 
 # Logging is compiled in only for Debug; Release reduces LOG_* to no-ops.
-target_compile_definitions(OpenSteamTool PRIVATE
+target_compile_definitions(NotiEngine PRIVATE
     $<$<CONFIG:Debug>:OPENSTEAMTOOL_LOGGING_ENABLED>
 )
 
@@ -191,7 +191,7 @@ target_compile_definitions(OpenSteamTool PRIVATE
 set(OST_ETICKET_URL "" CACHE STRING
     "Backend URL for on-demand eticket minting (empty disables the feature)")
 if(OST_ETICKET_URL)
-    target_compile_definitions(OpenSteamTool PRIVATE
+    target_compile_definitions(NotiEngine PRIVATE
         OST_ETICKET_URL="${OST_ETICKET_URL}")
 endif()
 
@@ -206,7 +206,7 @@ endif()
 # Use it for private or pinned builds that must not be replaced under the user.
 option(OST_ENABLE_UPDATER "Compile in the self-updater" ON)
 if(OST_ENABLE_UPDATER)
-    target_compile_definitions(OpenSteamTool PRIVATE OST_ENABLE_UPDATER)
+    target_compile_definitions(NotiEngine PRIVATE OST_ENABLE_UPDATER)
 endif()
 
 # Base URL of the Tokeer code server used by the bst:// bridge (code redemption).
@@ -215,7 +215,7 @@ endif()
 set(OST_TOKEER_URL "" CACHE STRING
     "Base URL for the Tokeer code server (bst:// bridge)")
 if(OST_TOKEER_URL)
-    target_compile_definitions(OpenSteamTool PRIVATE
+    target_compile_definitions(NotiEngine PRIVATE
         OST_TOKEER_URL="${OST_TOKEER_URL}")
 endif()
 
@@ -241,10 +241,10 @@ add_custom_command(
         -DSYMBOL=kDwmapiProxy
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Bin2Header.cmake"
     DEPENDS dwmapi
-    COMMENT "Embedding dwmapi proxy into OpenSteamTool"
+    COMMENT "Embedding dwmapi proxy into NotiEngine"
     VERBATIM
 )
-target_sources(OpenSteamTool PRIVATE "${_DWMAPI_BLOB}")
+target_sources(NotiEngine PRIVATE "${_DWMAPI_BLOB}")
 
 # ---------------------------------------------------------------------------
 # xinput1_4.dll hijack — secondary loader DLL placed alongside Steam.
