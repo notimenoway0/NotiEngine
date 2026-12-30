@@ -108,7 +108,7 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
     //
     // Compiled out entirely by -DOST_ENABLE_UPDATER=OFF. That is deliberately a
     // build-time cut rather than a runtime one: a pinned or private build should
-    // not be replaceable by flipping [update] in opensteamtool.toml, and with the
+    // not be replaceable by flipping [update] in notiengine.toml, and with the
     // updater absent the DLL makes no update request at all.
 #ifdef OST_ENABLE_UPDATER
     if (Config::GetUpdateEnabled()) {

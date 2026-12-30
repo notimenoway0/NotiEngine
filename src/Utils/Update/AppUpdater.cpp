@@ -1,6 +1,6 @@
 #include "AppUpdater.h"
 
-#include "OpenSteamToolBuildInfo.h"
+#include "NotiEngineBuildInfo.h"
 #include "OSTPlatform/include/DynamicLibrary.h"
 #include "OSTPlatform/include/Hash.h"
 #include "OSTPlatform/include/Process.h"
@@ -23,7 +23,7 @@ namespace AppUpdater {
 
 namespace {
     // Bounds for a sane framework DLL payload — guards against a truncated or hostile
-    // response being written to disk. OpenSteamTool.dll is ~1 MB.
+    // response being written to disk. NotiEngine.dll is ~1.7 MB.
     constexpr size_t kMinDllBytes = 200 * 1024;
     constexpr size_t kMaxDllBytes = 8 * 1024 * 1024;
 
@@ -52,7 +52,7 @@ namespace {
 CheckResult Check()
 {
     CheckResult r;
-    r.oldVersion = OPENSTEAMTOOL_VERSION;
+    r.oldVersion = NOTIENGINE_VERSION;
 
     std::optional<std::string> body = Mirror::Fetch(kPointerPath);
     if (!body) {

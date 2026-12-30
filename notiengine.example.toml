@@ -1,0 +1,51 @@
+# notiengine.toml — NotiEngine configuration
+# Place at: <Steam>/notiengine.toml
+# This file is loaded at startup and hot-reloaded after changes.
+
+[log]
+# Log verbosity for all log files (Debug build only).
+# Valid: trace, debug, info, warn, error
+level = "debug"
+
+[manifest]
+# Upstream API to query for depot manifest request codes.
+#   "notiengine" (default) or "steamrun"
+# If <Steam>/config/stplug-in/manifest.lua defines fetch_manifest_code(gid) or
+# fetch_manifest_code_ex(app_id, depot_id, gid), those Lua functions take
+# priority over the url setting below.
+url = "notiengine"
+
+# HTTP timeouts for manifest requests (milliseconds).
+timeout_resolve_ms = 5000
+timeout_connect_ms = 5000
+timeout_send_ms    = 10000
+timeout_recv_ms    = 10000
+
+[stats]
+# Disabled by default; prefer explicit Lua setStat(appid, "steamid") overrides.
+enable_api = false
+
+# Additional Lua config directories (optional).
+# Files are loaded after the default <Steam>/config/stplug-in folder.
+[lua]
+# paths = []
+
+# Optional library injection into game processes.
+# Example:
+#   [[inject]]
+#   path = "NotiEngineHook.dll"
+#   when_cmdline = "-my_special_hook"
+#   when_appids = [1361510]
+#   all_games = false
+
+[cloud]
+# Optional Steam Cloud save redirection powered by CloudRedirect.
+enabled = false
+# library = "cloud_redirect.dll"
+
+[remote]
+# Optional metadata mirror(s). Leave unset to use the built-in mirror chain:
+#   1. https://cdn.jsdelivr.net/gh/notimenoway0/NotiEngine-Patterns@{channel}/{component}/{sha256}.toml
+#   2. https://raw.githubusercontent.com/notimenoway0/NotiEngine-Patterns/{channel}/{component}/{sha256}.toml
+#
+# url_template = "https://your.server/{channel}/{component}/{sha256}.toml"

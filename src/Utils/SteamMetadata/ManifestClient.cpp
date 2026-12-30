@@ -64,17 +64,21 @@ namespace ManifestClient {
     // fallback for when the depot is genuinely unknown, and for the two
     // third-party providers that expose no depot-aware route.
     static constexpr Provider kProviders[] = {
-        Make("opensteamtool", "https://manifest.opensteamtool.com/%llu",
+        Make("notiengine",    "https://manifest.opensteamtool.com/%llu",
                               "https://manifest.opensteamtool.com/%u/%u/%llu",  ParsePlainUint),
         Make("steamrun",      "https://manifest.steam.run/api/manifest/%llu",
                               nullptr,                                          ParseSteamRunJson),
     };
 
-    static const Provider* g_active = &kProviders[0];   // opensteamtool
+    static const Provider* g_active = &kProviders[0];   // notiengine
     static std::mutex      g_mutex;
 
     bool SetProvider(std::string_view name) {
         std::lock_guard<std::mutex> lock(g_mutex);
+        if (name == "opensteamtool") {
+            g_active = &kProviders[0];
+            return true;
+        }
         for (const auto& p : kProviders)
             if (p.name == name) { 
                 g_active = &p; 

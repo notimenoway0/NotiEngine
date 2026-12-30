@@ -1,5 +1,5 @@
 #include "SteamDiagnostics.h"
-#include "OpenSteamToolBuildInfo.h"
+#include "NotiEngineBuildInfo.h"
 #include "OSTPlatform/include/Dialog.h"
 #include "OSTPlatform/include/DynamicLibrary.h"
 #include "OSTPlatform/include/Hash.h"
@@ -14,7 +14,7 @@ namespace SteamDiagnostics {
 namespace {
 
     struct Snapshot {
-        std::string openSteamToolVersion = OPENSTEAMTOOL_VERSION;
+        std::string openSteamToolVersion = NOTIENGINE_VERSION;
         std::string buildID = "(unavailable)";
         std::string steamclientPath;
         std::string steamclientSha256 = "(unavailable)";

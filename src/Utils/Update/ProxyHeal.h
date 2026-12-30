@@ -4,12 +4,12 @@
 
 // Self-heal for the dwmapi hijack proxy.
 //
-// The fixed dwmapi.dll is embedded into OpenSteamTool.dll at build time
+// The fixed dwmapi.dll is embedded into NotiEngine.dll at build time
 // (see cmake/Bin2Header.cmake + the dwmapi_blob.gen.h it generates). On startup
-// OST compares the on-disk <Steam>\dwmapi.dll against the embedded copy and, if it
+// NotiEngine compares the on-disk <Steam>\dwmapi.dll against the embedded copy and, if it
 // is missing or stale (e.g. the old same-name-forwarder proxy that breaks beta
-// SteamUI), rewrites it. This lets the proxy fix ride the OpenSteamTool.dll
-// auto-update channel, which otherwise only replaces OpenSteamTool.dll itself.
+// SteamUI), rewrites it. This lets the proxy fix ride the NotiEngine.dll
+// auto-update channel, which otherwise only replaces NotiEngine.dll itself.
 namespace ProxyHeal {
 
     // Ensure <steamInstallDir>\dwmapi.dll matches the embedded fixed proxy.

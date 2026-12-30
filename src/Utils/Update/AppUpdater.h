@@ -12,7 +12,7 @@ namespace AppUpdater {
         std::string sha256;       // expected SHA-256 of the new DLL
     };
 
-    // Read the mirror pointer (opensteamtool/latest.toml) and decide whether the
+    // Read the mirror pointer (notiengine/latest.toml) and decide whether the
     // published build differs from the running one. Never throws; returns
     // updateAvailable = false on any failure.
     CheckResult Check();

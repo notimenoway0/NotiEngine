@@ -15,7 +15,7 @@
 #include <toml++/toml.hpp>
 
 // ---- compile-time sanity checks for FNV-1a table keys ----
-// If the steam-monitor bot uses the same algorithm these must hold.
+// If the NotiEngine-Patterns bot uses the same algorithm these must hold.
 static_assert(Fnv1aHash("BBuildAndAsyncSendFrame") == 0x82428E37u,
               "FNV-1a mismatch for BBuildAndAsyncSendFrame");
 static_assert(Fnv1aHash("BuildDepotDependency") == 0xC37F2D8Eu,
@@ -143,7 +143,7 @@ static PatternMap ParsePatternString(std::string_view body,
 // Surface a missing pattern file to the user, with enough detail to either
 // (a) drop a file in manually, (b) check the upstream repo, or (c) file
 // an actionable bug report.  We deliberately only disable hooks for the
-// failing module — the rest of OpenSteamTool keeps working.
+// failing module — the rest of NotiEngine keeps working.
 static void ShowDownloadFailedPopup(const std::string& dllName,
                                     const std::string& sha256,
                                     const std::string& component)
