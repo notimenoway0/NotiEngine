@@ -11,7 +11,7 @@ FetchContent_Declare(
     lua
     URL https://www.lua.org/ftp/lua-5.5.0.tar.gz
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-    TLS_VERIFY OFF
+    TLS_VERIFY ON
 )
 FetchContent_MakeAvailable(lua)
 

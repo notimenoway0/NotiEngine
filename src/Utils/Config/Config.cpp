@@ -17,8 +17,8 @@ namespace {
         std::string logDir;
         std::vector<std::string> luaPaths;
         std::vector<std::string> remoteUrlTemplates;
-        bool statsEnableApi = true;
-        bool updateEnabled = true;
+        bool statsEnableApi = false;
+        bool updateEnabled = false;
         DonateSettings donate;
         std::vector<InjectDll> injectDlls;
         CloudSettings cloud;
@@ -156,36 +156,9 @@ namespace {
                 }
             }
 
-            // [update]
-            if (auto update = tbl["update"].as_table()) {
-                if (auto val = (*update)["enabled"].value<bool>()) {
-                    snapshot.updateEnabled = *val;
-                }
-            }
-
-            // [donate]
-            if (auto donate = tbl["donate"].as_table()) {
-                if (auto v = (*donate)["enabled"].value<bool>())        snapshot.donate.enabled = *v;
-                if (auto v = (*donate)["url"].value<std::string>())     snapshot.donate.url = *v;
-
-                // Clamped rather than trusted: a mistyped 0 here would mean an
-                // unthrottled loop hammering Steam as the signed-in user.
-                auto readClamped = [&](const char* key, uint32_t lo, uint32_t hi, uint32_t& out) {
-                    auto v = (*donate)[key].value<int64_t>();
-                    if (!v) return;
-                    if (*v < lo || *v > hi) {
-                        LOG_WARN("[donate] {} = {} out of range [{}, {}], keeping {}",
-                                 key, *v, lo, hi, out);
-                        return;
-                    }
-                    out = static_cast<uint32_t>(*v);
-                };
-                readClamped("interval_secs",        30,  86400, snapshot.donate.intervalSecs);
-                readClamped("max_mints_per_cycle",   1,    500, snapshot.donate.maxMintsPerCycle);
-                readClamped("min_mint_interval_ms",  0,  60000, snapshot.donate.minMintIntervalMs);
-                readClamped("max_mints_per_session", 0, 100000, snapshot.donate.maxMintsPerSession);
-                readClamped("wanted_refresh_secs",  30,  86400, snapshot.donate.wantedRefreshSecs);
-            }
+            // [update] and [donate] are permanently disabled in NotiEngine for safety/privacy.
+            snapshot.updateEnabled = false;
+            snapshot.donate.enabled = false;
 
             // [[inject]]
             if (auto arr = tbl["inject"].as_array()) {

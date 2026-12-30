@@ -39,6 +39,9 @@ ParsedUrl ParseUrl(const char* rawUrl) {
     if (!rawUrl) return out;
 
     std::string url(rawUrl);
+    for (unsigned char ch : url) {
+        if (ch < 0x20 || ch == 0x7F) return out;
+    }
     if (url.starts_with("https://")) {
         out.tls = true;
         out.port = INTERNET_DEFAULT_HTTPS_PORT;
@@ -169,7 +172,7 @@ Result Execute(const wchar_t* method,
         }
 
         DWORD avail = 0;
-        while (true) {
+        while (r.body.size() < maxBodyBytes) {
             if (!WinHttpQueryDataAvailable(hRequest, &avail)) {
                 OSTP_LOG_WARN("{} - WinHttpQueryDataAvailable failed (error={})", url ? url : "", GetLastError());
                 break;
@@ -177,16 +180,21 @@ Result Execute(const wchar_t* method,
             if (!avail) break;
 
             const size_t off = r.body.size();
-            r.body.resize(off + avail);
+            const size_t rem = static_cast<size_t>(maxBodyBytes) - off;
+            const DWORD toRead = (static_cast<size_t>(avail) > rem)
+                ? static_cast<DWORD>(rem)
+                : avail;
+            if (!toRead) break;
+
+            r.body.resize(off + toRead);
             DWORD read = 0;
-            if (!WinHttpReadData(hRequest, r.body.data() + off, avail, &read)) {
+            if (!WinHttpReadData(hRequest, r.body.data() + off, toRead, &read)) {
                 OSTP_LOG_WARN("{} - WinHttpReadData(size={}) failed (error={})",
-                              url ? url : "", avail, GetLastError());
+                              url ? url : "", toRead, GetLastError());
                 r.body.resize(off);
                 break;
             }
             r.body.resize(off + read);
-            if (r.body.size() >= maxBodyBytes) break;
         }
 
         if (r.status < 200 || r.status >= 300) {

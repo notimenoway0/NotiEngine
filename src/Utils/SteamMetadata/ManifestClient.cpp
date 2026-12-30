@@ -66,8 +66,6 @@ namespace ManifestClient {
     static constexpr Provider kProviders[] = {
         Make("opensteamtool", "https://manifest.opensteamtool.com/%llu",
                               "https://manifest.opensteamtool.com/%u/%u/%llu",  ParsePlainUint),
-        Make("wudrm",         "http://gmrc.wudrm.com/manifest/%llu",
-                              nullptr,                                          ParsePlainUint),
         Make("steamrun",      "https://manifest.steam.run/api/manifest/%llu",
                               nullptr,                                          ParseSteamRunJson),
     };

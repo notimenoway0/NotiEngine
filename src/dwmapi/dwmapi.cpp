@@ -21,6 +21,7 @@
 #include <cstring>
 
 static HMODULE g_hRealDwm = nullptr;
+static INIT_ONCE g_dwmInitOnce = INIT_ONCE_STATIC_INIT;
 
 typedef HRESULT (WINAPI* DwmSetWindowAttribute_t)(HWND, DWORD, LPCVOID, DWORD);
 typedef HRESULT (WINAPI* DwmGetWindowAttribute_t)(HWND, DWORD, PVOID, DWORD);
@@ -44,26 +45,31 @@ static DwmEnableComposition_t         o_DwmEnableComposition         = nullptr;
 
 // Bind to the genuine dwmapi in System32 (absolute path -> never resolves back to
 // this proxy). The real dwmapi is normally already mapped, so this is a refcount bump.
+static BOOL CALLBACK InitRealDwmApiCallback(PINIT_ONCE, PVOID, PVOID*)
+{
+    wchar_t sysDir[MAX_PATH];
+    if (!GetSystemDirectoryW(sysDir, MAX_PATH)) return TRUE;
+    std::wstring realPath = std::wstring(sysDir) + L"\\dwmapi.dll";
+
+    HMODULE hMod = LoadLibraryW(realPath.c_str());
+    if (!hMod) return TRUE;
+
+    o_DwmSetWindowAttribute        = (DwmSetWindowAttribute_t)       GetProcAddress(hMod, "DwmSetWindowAttribute");
+    o_DwmGetWindowAttribute        = (DwmGetWindowAttribute_t)       GetProcAddress(hMod, "DwmGetWindowAttribute");
+    o_DwmExtendFrameIntoClientArea = (DwmExtendFrameIntoClientArea_t)GetProcAddress(hMod, "DwmExtendFrameIntoClientArea");
+    o_DwmEnableBlurBehindWindow    = (DwmEnableBlurBehindWindow_t)   GetProcAddress(hMod, "DwmEnableBlurBehindWindow");
+    o_DwmIsCompositionEnabled      = (DwmIsCompositionEnabled_t)     GetProcAddress(hMod, "DwmIsCompositionEnabled");
+    o_DwmFlush                     = (DwmFlush_t)                    GetProcAddress(hMod, "DwmFlush");
+    o_DwmGetColorizationColor      = (DwmGetColorizationColor_t)     GetProcAddress(hMod, "DwmGetColorizationColor");
+    o_DwmDefWindowProc             = (DwmDefWindowProc_t)            GetProcAddress(hMod, "DwmDefWindowProc");
+    o_DwmEnableComposition         = (DwmEnableComposition_t)        GetProcAddress(hMod, "DwmEnableComposition");
+    g_hRealDwm = hMod;
+    return TRUE;
+}
+
 void LoadRealDwmApi()
 {
-    if (g_hRealDwm) return;
-
-    char sysDir[MAX_PATH];
-    if (!GetSystemDirectoryA(sysDir, MAX_PATH)) return;
-    std::string realPath = std::string(sysDir) + "\\dwmapi.dll";
-
-    g_hRealDwm = LoadLibraryA(realPath.c_str());
-    if (!g_hRealDwm) return;
-
-    o_DwmSetWindowAttribute        = (DwmSetWindowAttribute_t)       GetProcAddress(g_hRealDwm, "DwmSetWindowAttribute");
-    o_DwmGetWindowAttribute        = (DwmGetWindowAttribute_t)       GetProcAddress(g_hRealDwm, "DwmGetWindowAttribute");
-    o_DwmExtendFrameIntoClientArea = (DwmExtendFrameIntoClientArea_t)GetProcAddress(g_hRealDwm, "DwmExtendFrameIntoClientArea");
-    o_DwmEnableBlurBehindWindow    = (DwmEnableBlurBehindWindow_t)   GetProcAddress(g_hRealDwm, "DwmEnableBlurBehindWindow");
-    o_DwmIsCompositionEnabled      = (DwmIsCompositionEnabled_t)     GetProcAddress(g_hRealDwm, "DwmIsCompositionEnabled");
-    o_DwmFlush                     = (DwmFlush_t)                    GetProcAddress(g_hRealDwm, "DwmFlush");
-    o_DwmGetColorizationColor      = (DwmGetColorizationColor_t)     GetProcAddress(g_hRealDwm, "DwmGetColorizationColor");
-    o_DwmDefWindowProc             = (DwmDefWindowProc_t)            GetProcAddress(g_hRealDwm, "DwmDefWindowProc");
-    o_DwmEnableComposition         = (DwmEnableComposition_t)        GetProcAddress(g_hRealDwm, "DwmEnableComposition");
+    InitOnceExecuteOnce(&g_dwmInitOnce, InitRealDwmApiCallback, nullptr, nullptr);
 }
 
 extern "C" {
@@ -110,17 +116,26 @@ HRESULT WINAPI DwmEnableComposition(UINT uCompositionAction) {
 // Only inject when the host process is steam.exe (case-insensitive). LoadLibraryA
 // guarantees OpenSteamTool.dll's DllMain runs at most once per process, so multiple
 // hijack DLLs can call this without extra synchronisation.
-BOOL OpenSteamToolLoad()
+BOOL NotiEngineLoad(HMODULE hSelf)
 {
-    char exePath[MAX_PATH];
-    if (GetModuleFileNameA(NULL, exePath, MAX_PATH))
+    wchar_t exePath[MAX_PATH];
+    if (GetModuleFileNameW(NULL, exePath, MAX_PATH))
     {
-        const char* exeName = strrchr(exePath, '\\');
+        const wchar_t* exeName = wcsrchr(exePath, L'\\');
         exeName = exeName ? exeName + 1 : exePath;
-        if (_stricmp(exeName, "steam.exe") != 0)
-            return TRUE;   // not Steam — let the proxy load, but don't inject
+        if (_wcsicmp(exeName, L"steam.exe") != 0)
+            return TRUE;
     }
-    return LoadLibraryA("NotiEngine.dll") != NULL;
+
+    wchar_t selfPath[MAX_PATH];
+    if (!GetModuleFileNameW(hSelf, selfPath, MAX_PATH))
+        return FALSE;
+    wchar_t* slash = wcsrchr(selfPath, L'\\');
+    if (!slash)
+        return FALSE;
+    *(slash + 1) = L'\0';
+    std::wstring enginePath = std::wstring(selfPath) + L"NotiEngine.dll";
+    return LoadLibraryW(enginePath.c_str()) != NULL;
 }
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, PVOID pvReserved)
@@ -129,11 +144,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, PVOID pvReserved)
     {
     case DLL_PROCESS_ATTACH:
         DisableThreadLibraryCalls(hModule);
-        // Do NOT LoadLibrary the real dwmapi here: this DllMain runs under the
-        // loader lock while SteamUI's imports are being bound, and a nested load
-        // on that path is fragile. The exported thunks lazy-load it on first call
-        // (which happens later, off the loader lock). Only inject OST here.
-        if (!OpenSteamToolLoad())
+        if (!NotiEngineLoad(hModule))
             return FALSE;
         break;
     case DLL_THREAD_ATTACH:

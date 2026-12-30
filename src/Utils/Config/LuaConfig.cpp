@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -21,6 +22,7 @@ extern "C" {
 }
 
 namespace LuaConfig{
+    static std::recursive_mutex g_luaMutex;
     static lua_State* g_lua_state = nullptr;
     static bool g_hasManifestCodeFunc = false;
     static bool g_hasManifestCodeFuncEx = false;
@@ -114,24 +116,47 @@ namespace LuaConfig{
 
     // Serialise a Lua {key=val, ...} table at stack index idx into a
     // wstring of "Key: Val\r\n" lines. Returns L"" if no table.
+    static std::wstring SanitizeHeaderField(std::string_view s) {
+        std::wstring out;
+        out.reserve(s.size());
+        for (unsigned char ch : s) {
+            if (ch == '\r' || ch == '\n' || ch == '\0') continue;
+            out.push_back(static_cast<wchar_t>(ch));
+        }
+        return out;
+    }
+
     static std::wstring LuaHeadersToWstr(lua_State* L, int idx) {
         std::wstring headers;
         if (idx < 1 || !lua_istable(L, idx)) return headers;
         lua_pushnil(L);
         while (lua_next(L, idx)) {
-            std::string key(lua_tostring(L, -2));
-            std::string val(lua_tostring(L, -1));
-            headers += std::wstring(key.begin(), key.end())
-                    + L": " + std::wstring(val.begin(), val.end()) + L"\r\n";
+            if (lua_type(L, -2) == LUA_TSTRING && lua_isstring(L, -1)) {
+                const char* rawKey = lua_tostring(L, -2);
+                const char* rawVal = lua_tostring(L, -1);
+                if (rawKey && rawVal) {
+                    std::wstring key = SanitizeHeaderField(rawKey);
+                    std::wstring val = SanitizeHeaderField(rawVal);
+                    if (!key.empty()) {
+                        headers += key + L": " + val + L"\r\n";
+                    }
+                }
+            }
             lua_pop(L, 1);
         }
         return headers;
     }
 
     static int lua_http_get(lua_State* L) {
-        // http_get(url [, headers]) → body, status_code
+        // http_get(url [, headers]) → body, status_code (HTTPS only)
+        const char* url = luaL_checkstring(L, 1);
+        if (!url || std::string_view(url).rfind("https://", 0) != 0) {
+            lua_pushnil(L);
+            lua_pushstring(L, "Only https:// URLs are allowed");
+            return 2;
+        }
         auto hdrs = LuaHeadersToWstr(L, lua_gettop(L) >= 2 ? 2 : -1);
-        auto r = OSTPlatform::Http::Execute(L"GET", luaL_checkstring(L, 1),
+        auto r = OSTPlatform::Http::Execute(L"GET", url,
                                             nullptr, 0, hdrs.empty() ? nullptr : hdrs.c_str());
         if (r.ok) {
             lua_pushstring(L, r.body.c_str());
@@ -144,11 +169,17 @@ namespace LuaConfig{
     }
 
     static int lua_http_post(lua_State* L) {
-        // http_post(url, post_body [, headers]) → body, status_code
+        // http_post(url, post_body [, headers]) → body, status_code (HTTPS only)
+        const char* url = luaL_checkstring(L, 1);
         size_t bodyLen = 0;
         const char* body = luaL_checklstring(L, 2, &bodyLen);
+        if (!url || std::string_view(url).rfind("https://", 0) != 0) {
+            lua_pushnil(L);
+            lua_pushstring(L, "Only https:// URLs are allowed");
+            return 2;
+        }
         auto hdrs = LuaHeadersToWstr(L, lua_gettop(L) >= 3 ? 3 : -1);
-        auto r = OSTPlatform::Http::Execute(L"POST", luaL_checkstring(L, 1),
+        auto r = OSTPlatform::Http::Execute(L"POST", url,
                                             body, static_cast<uint32_t>(bodyLen),
                                             hdrs.empty() ? nullptr : hdrs.c_str());
         if (r.ok) {
@@ -489,13 +520,30 @@ namespace LuaConfig{
 
     // ── init / cleanup ───────────────────────────────────────────
     static bool Initialize() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         if (g_lua_state)
             return true;
         g_lua_state = luaL_newstate();
         if (!g_lua_state)
             return false;
-        // Load standard Lua libraries.
-        luaL_openlibs(g_lua_state);
+
+        // Hardened Lua sandbox: only safe pure libraries (NO os, io, package, debug).
+        static const luaL_Reg kSafeLibs[] = {
+            {LUA_GNAME,       luaopen_base},
+            {LUA_TABLIBNAME,  luaopen_table},
+            {LUA_STRLIBNAME,  luaopen_string},
+            {LUA_MATHLIBNAME, luaopen_math},
+            {LUA_UTF8LIBNAME, luaopen_utf8},
+            {nullptr,         nullptr}
+        };
+        for (const luaL_Reg* lib = kSafeLibs; lib->func; ++lib) {
+            luaL_requiref(g_lua_state, lib->name, lib->func, 1);
+            lua_pop(g_lua_state, 1);
+        }
+        for (const char* unsafeFn : {"dofile", "loadfile", "load", "collectgarbage"}) {
+            lua_pushnil(g_lua_state);
+            lua_setglobal(g_lua_state, unsafeFn);
+        }
 
         // Set up case-insensitive global lookup via __index on _G's metatable.
         lua_getglobal(g_lua_state, "_G");
@@ -528,15 +576,18 @@ namespace LuaConfig{
     }
 
     static void Cleanup() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         if (g_lua_state) {
             lua_close(g_lua_state);
             g_lua_state = nullptr;
         }
         g_hasManifestCodeFunc = false;
+        g_hasManifestCodeFuncEx = false;
     }
 
     // ── public query API ─────────────────────────────────────────
     AppId_t GetAppIdForProcess(const std::string& imageName) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         std::string lower(imageName);
         for (char& ch : lower)
             ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
@@ -545,22 +596,27 @@ namespace LuaConfig{
     }
 
     bool IsForcedDenuvo(AppId_t appId) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         return ForcedDenuvoSet.count(appId) > 0;
     }
 
-    const std::string& GetEticketUrl() {
+    std::string GetEticketUrl() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         return EticketUrl;
     }
 
     bool HasDepot(AppId_t DepotId,bool excludeOwned) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         return DepotKeySet.count(DepotId) && (!excludeOwned || !IsOwned(DepotId));
     }
 
     bool IsOwned(AppId_t AppId) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         return OwnedAppIdSet.count(AppId);
     }
 
     void MarkOwned(AppId_t AppId) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         if(!OwnedAppIdSet.count(AppId)) {
             LOG_PACKAGE_INFO("Marking app {} as owned", AppId);
             OwnedAppIdSet.insert(AppId);
@@ -568,6 +624,7 @@ namespace LuaConfig{
     }
 
     std::vector<AppId_t> GetAllDepotIds() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         std::vector<AppId_t> DepotIds;
         for (const auto& pair : DepotKeySet) {
             DepotIds.push_back(pair.first);
@@ -576,6 +633,7 @@ namespace LuaConfig{
     }
 
     std::vector<uint8> GetDecryptionKey(AppId_t DepotId) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         std::vector<uint8> keyBytes;
         if (DepotKeySet.count(DepotId)) {
             const std::string& keyStr = DepotKeySet[DepotId];
@@ -588,6 +646,7 @@ namespace LuaConfig{
     }
 
     uint64_t GetAccessToken(AppId_t AppId) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         if (AccessTokenSet.count(AppId)) {
             return AccessTokenSet[AppId];
         }
@@ -595,6 +654,7 @@ namespace LuaConfig{
     }
 
     std::optional<std::string> GetLegacyCDKey(AppId_t AppId) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         auto it = LegacyCDKeySet.find(AppId);
         if (it != LegacyCDKeySet.end())
             return it->second;
@@ -602,12 +662,17 @@ namespace LuaConfig{
     }
 
     bool pinApp(AppId_t AppId) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         return PinnedApps.count(AppId);
     }
 
     uint64_t GetStatSteamId(AppId_t AppId) {
-        if (StatSteamIdSet.count(AppId))
-            return StatSteamIdSet[AppId];
+        {
+            std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
+            auto it = StatSteamIdSet.find(AppId);
+            if (it != StatSteamIdSet.end())
+                return it->second;
+        }
         uint64_t apiSteamId = 0;
         if (StatsClient::FetchStatSteamId(AppId, &apiSteamId))
             return apiSteamId;
@@ -615,19 +680,23 @@ namespace LuaConfig{
     }
 
     uint32_t GetPurchaseTime(AppId_t AppId) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         auto it = g_purchaseTime.find(AppId);
         return it != g_purchaseTime.end() ? it->second : 0;
     }
 
-    const std::unordered_map<uint64_t, ManifestOverride>& GetManifestOverrides() {
-      return ManifestOverrides;
+    std::unordered_map<uint64_t, ManifestOverride> GetManifestOverrides() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
+        return ManifestOverrides;
     }
 
     bool HasManifestCodeFunc() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         return g_hasManifestCodeFunc;
     }
 
     bool CallManifestFetchCode(uint64_t gid, uint64_t* outCode) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         if (!g_hasManifestCodeFunc || !g_lua_state)
             return false;
 
@@ -675,10 +744,12 @@ namespace LuaConfig{
     }
 
     bool HasManifestCodeFuncEx() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         return g_hasManifestCodeFuncEx;
     }
 
     bool CallManifestFetchCodeEx(uint64_t app_id, uint64_t depot_id, uint64_t gid, uint64_t* outCode) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         if (!g_hasManifestCodeFuncEx || !g_lua_state)
             return false;
 
@@ -726,6 +797,7 @@ namespace LuaConfig{
 
     // ── per-file unload ────────────────────────────────────────
     void UnloadFile(const std::string& filePath) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         auto depotsIt = g_fileDepots.find(filePath);
         auto manifestIt = g_fileManifestOverrides.find(filePath);
         if (depotsIt == g_fileDepots.end() && manifestIt == g_fileManifestOverrides.end()) return;
@@ -765,12 +837,14 @@ namespace LuaConfig{
     }
 
     std::vector<AppId_t> TakePendingRemovals() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         std::vector<AppId_t> result;
         result.swap(g_pendingRemovals);
         return result;
     }
 
     std::vector<AppId_t> TakePendingAdditions() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         std::vector<AppId_t> result;
         result.swap(g_pendingAdditions);
         return result;
@@ -796,6 +870,7 @@ namespace LuaConfig{
 
     // ── single-file parser ──────────────────────────────────────
     void ParseFile(const std::string& filePath) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         if (!Initialize()) return;
 
         // Remove old entries from this file before re-parsing.
@@ -911,6 +986,7 @@ namespace LuaConfig{
     }
 
     void ParseDirectory(const std::string& directory) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         if (!Initialize()) return;
 
         for (const auto& filePath : CollectLuaFiles(directory)) {
@@ -923,6 +999,7 @@ namespace LuaConfig{
     }
 
     void ReloadDirectories(const std::vector<std::string>& directories, bool clearPendingAdditions) {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
         if (!Initialize()) return;
 
         std::unordered_set<std::string> activeFiles;

@@ -1399,10 +1399,8 @@ namespace Hooks_NetPacket_Manifest {
                 CContentServerDirectory_GetManifestRequestCode_Response resp;
                 if (resp.ParseFromArray(pBody, cbBody) &&
                     resp.has_manifest_request_code() && resp.manifest_request_code()) {
-                    const uint64 code = resp.manifest_request_code();
                     LOG_MANIFEST_DEBUG("GetManifestRequestCode recv: captured genuine code "
                                        "for depot={} gid={}", sent.depot, sent.gid);
-                    ManifestDonor::SubmitCapturedCode(sent.depot, sent.gid, code);
                 }
             }
         }

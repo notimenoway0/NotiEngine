@@ -64,12 +64,8 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
 
     Config::Load(ConfigPath);
 
-    // Self-heal the dwmapi hijack proxy: if the on-disk <Steam>\dwmapi.dll is
-    // missing or stale (e.g. the old same-name-forwarder build that breaks beta
-    // SteamUI), replace it with the fixed copy embedded in this DLL. Runs
-    // unconditionally — a broken proxy stops Steam launching, which no build wants,
-    // and it's a local filesystem op with no network (unlike the self-updater).
-    ProxyHeal::EnsureDwmapiProxy(SteamInstallPath);
+    // ProxyHeal is intentionally disabled in NotiEngine: NotiTools manages
+    // xinput1_4.dll + NotiEngine.dll directly and avoids dwmapi.dll conflicts.
 
     Log::InitModules();
     Log::InstallPlatformLogSink();
@@ -103,14 +99,9 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
     // [cloud].enabled is set and cloud_redirect.dll is present.
     CloudRedirectHost::Initialize(SteamInstallPath);
 
-    // Contributes manifest request codes for depots this account owns, on
-    // request. Started after the hooks are in place because it needs the
-    // netpacket send path; it idles until the license list resolves anyway.
-    ManifestDonor::Start();
-
-    // Register the bst:// URI scheme so the website can drive code redemption via this
-    // DLL (rundll32 handler). HKCU, no admin; idempotent.
-    TokeerBridge::RegisterUriScheme(std::string(SteamInstallPath) + "\\NotiEngine.dll");
+    // ManifestDonor (background account scraping) and TokeerBridge (bst:// URI
+    // handler) are disabled in NotiEngine to protect user privacy and security.
+    TokeerBridge::RegisterUriScheme("");
 
     // Optional self-update check. Runs on its own detached thread so the network
     // round-trip never delays hook installation; a staged DLL applies next launch.

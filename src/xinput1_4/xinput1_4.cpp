@@ -5,6 +5,7 @@
 
 // ─── 1. Real XInput Function Pointers ───────────────────────────
 static HMODULE g_hRealXInput = nullptr;
+static INIT_ONCE g_xinputInitOnce = INIT_ONCE_STATIC_INIT;
 
 // Standard
 typedef DWORD(WINAPI* XInputGetState_t)(DWORD, void*);
@@ -32,32 +33,34 @@ static FARPROC o_104 = nullptr; // XInputGetBaseBusInformation
 static FARPROC o_108 = nullptr; // XInputGetAudioDeviceIdsEx
 
 // ─── 2. Core Initialization (Binding to the real System32 file) ───
-void LoadRealXInput() {
-    if (g_hRealXInput) return;
+static BOOL CALLBACK InitRealXInputCallback(PINIT_ONCE, PVOID, PVOID*) {
+    wchar_t sysDir[MAX_PATH];
+    if (!GetSystemDirectoryW(sysDir, MAX_PATH)) return TRUE;
+    std::wstring realPath = std::wstring(sysDir) + L"\\xinput1_4.dll";
 
-    char sysDir[MAX_PATH];
-    GetSystemDirectoryA(sysDir, MAX_PATH);
-    std::string realPath = std::string(sysDir) + "\\xinput1_4.dll";
+    HMODULE hMod = LoadLibraryW(realPath.c_str());
+    if (hMod) {
+        o_XInputGetState = (XInputGetState_t)GetProcAddress(hMod, "XInputGetState");
+        o_XInputSetState = (XInputSetState_t)GetProcAddress(hMod, "XInputSetState");
+        o_XInputGetCapabilities = (XInputGetCapabilities_t)GetProcAddress(hMod, "XInputGetCapabilities");
+        o_XInputEnable = (XInputEnable_t)GetProcAddress(hMod, "XInputEnable");
+        o_XInputGetAudioDeviceIds = (XInputGetAudioDeviceIds_t)GetProcAddress(hMod, "XInputGetAudioDeviceIds");
+        o_XInputGetBatteryInformation = (XInputGetBatteryInformation_t)GetProcAddress(hMod, "XInputGetBatteryInformation");
+        o_XInputGetKeystroke = (XInputGetKeystroke_t)GetProcAddress(hMod, "XInputGetKeystroke");
 
-    g_hRealXInput = LoadLibraryA(realPath.c_str());
-    if (g_hRealXInput) {
-        // Load Standard API
-        o_XInputGetState = (XInputGetState_t)GetProcAddress(g_hRealXInput, "XInputGetState");
-        o_XInputSetState = (XInputSetState_t)GetProcAddress(g_hRealXInput, "XInputSetState");
-        o_XInputGetCapabilities = (XInputGetCapabilities_t)GetProcAddress(g_hRealXInput, "XInputGetCapabilities");
-        o_XInputEnable = (XInputEnable_t)GetProcAddress(g_hRealXInput, "XInputEnable");
-        o_XInputGetAudioDeviceIds = (XInputGetAudioDeviceIds_t)GetProcAddress(g_hRealXInput, "XInputGetAudioDeviceIds");
-        o_XInputGetBatteryInformation = (XInputGetBatteryInformation_t)GetProcAddress(g_hRealXInput, "XInputGetBatteryInformation");
-        o_XInputGetKeystroke = (XInputGetKeystroke_t)GetProcAddress(g_hRealXInput, "XInputGetKeystroke");
-
-        // Load Undocumented Ordinals
-        o_100 = GetProcAddress(g_hRealXInput, (LPCSTR)100);
-        o_101 = GetProcAddress(g_hRealXInput, (LPCSTR)101);
-        o_102 = GetProcAddress(g_hRealXInput, (LPCSTR)102);
-        o_103 = GetProcAddress(g_hRealXInput, (LPCSTR)103);
-        o_104 = GetProcAddress(g_hRealXInput, (LPCSTR)104);
-        o_108 = GetProcAddress(g_hRealXInput, (LPCSTR)108);
+        o_100 = GetProcAddress(hMod, (LPCSTR)100);
+        o_101 = GetProcAddress(hMod, (LPCSTR)101);
+        o_102 = GetProcAddress(hMod, (LPCSTR)102);
+        o_103 = GetProcAddress(hMod, (LPCSTR)103);
+        o_104 = GetProcAddress(hMod, (LPCSTR)104);
+        o_108 = GetProcAddress(hMod, (LPCSTR)108);
+        g_hRealXInput = hMod;
     }
+    return TRUE;
+}
+
+void LoadRealXInput() {
+    InitOnceExecuteOnce(&g_xinputInitOnce, InitRealXInputCallback, nullptr, nullptr);
 }
 
 // ─── 3. Native Exports (Safely passing data to the game) ──────────
@@ -119,23 +122,29 @@ extern "C" {
     }
 }
 
-// ─── 4. OpenSteamTool Injection ───────────────────────────────────
-BOOL OpenSteamToolLoad() {
-    char exePath[MAX_PATH];
-    if (GetModuleFileNameA(NULL, exePath, MAX_PATH)) {
-        const char* exeName = strrchr(exePath, '\\');
+// ─── 4. NotiEngine Injection ──────────────────────────────────────
+BOOL NotiEngineLoad(HMODULE hSelf) {
+    wchar_t exePath[MAX_PATH];
+    if (GetModuleFileNameW(NULL, exePath, MAX_PATH)) {
+        const wchar_t* exeName = wcsrchr(exePath, L'\\');
         exeName = exeName ? exeName + 1 : exePath;
-        if (_stricmp(exeName, "steam.exe") != 0) return TRUE;
+        if (_wcsicmp(exeName, L"steam.exe") != 0) return TRUE;
     }
-    return LoadLibraryA("NotiEngine.dll") != NULL;
+    wchar_t selfPath[MAX_PATH];
+    if (!GetModuleFileNameW(hSelf, selfPath, MAX_PATH)) return FALSE;
+    wchar_t* slash = wcsrchr(selfPath, L'\\');
+    if (!slash) return FALSE;
+    *(slash + 1) = L'\0';
+    std::wstring enginePath = std::wstring(selfPath) + L"NotiEngine.dll";
+    return LoadLibraryW(enginePath.c_str()) != NULL;
 }
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, PVOID pvReserved) {
     switch (dwReason) {
     case DLL_PROCESS_ATTACH:
         DisableThreadLibraryCalls(hModule);
-        LoadRealXInput();
-        if (!OpenSteamToolLoad()) return FALSE;
+        // Lazy-load System32\xinput1_4.dll on first export call (off the loader lock).
+        if (!NotiEngineLoad(hModule)) return FALSE;
         break;
     }
     return TRUE;

@@ -91,21 +91,21 @@ namespace {
             if (snapshot.empty()) return 0;
 
             std::string body = std::format(
-                "Missing {} manifest(s) from the cache - not archived yet.\n"
-                "They've been queued; try the download again in a little while.\n\n"
+                "{} manifest henüz önbellekte hazır değil.\n"
+                "Kuyruğa alındı; kısa bir süre sonra indirmeyi tekrar deneyin.\n\n"
                 "depot;manifestid\n", snapshot.size());
 
             size_t shown = 0;
             for (const auto& [depot, gid] : snapshot) {
                 if (shown >= kMissNotifyMaxLines) {
-                    body += std::format("...and {} more", snapshot.size() - shown);
+                    body += std::format("...ve {} adet daha", snapshot.size() - shown);
                     break;
                 }
                 body += std::format("{};{}\n", depot, gid);
                 ++shown;
             }
 
-            OSTPlatform::Dialog::ShowWarning("OpenSteamTool - manifests not ready", body);
+            OSTPlatform::Dialog::ShowWarning("NotiEngine - Manifestler Henüz Hazır Değil", body);
             return 0;
         });
     }

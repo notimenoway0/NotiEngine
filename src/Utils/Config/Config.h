@@ -47,15 +47,15 @@ namespace Config {
     bool GetStatsEnableApi();
     bool GetUpdateEnabled();
 
-    // [donate] — contribute manifest request codes for depots this account owns.
+    // [donate] — disabled in NotiEngine to protect user account privacy.
     struct DonateSettings {
-        bool        enabled  = true;
+        bool        enabled  = false;
         std::string url;                       // base; empty = built-in default
         uint32_t    intervalSecs        = 30;
         uint32_t    maxMintsPerCycle    = 25;
         uint32_t    minMintIntervalMs   = 2000;
-        uint32_t    maxMintsPerSession  = 0;     // 0 = unlimited (mint all session)
-        uint32_t    wantedRefreshSecs   = 300;   // re-pull the (large) wanted list only this often; minting still runs every intervalSecs
+        uint32_t    maxMintsPerSession  = 0;
+        uint32_t    wantedRefreshSecs   = 300;
     };
     DonateSettings GetDonateSettings();
 
@@ -68,7 +68,7 @@ namespace Config {
     // [log]
     inline LogLevel logLevel = LogLevel::Debug;
 
-    // derived from configPath: <steam>/opensteamtool/
+    // derived from configPath: <steam>/notiengine/
     inline std::string logDir;
 
     // [lua]
@@ -78,10 +78,10 @@ namespace Config {
     inline std::vector<std::string> remoteUrlTemplates;
 
     // [stats]
-    inline bool statsEnableApi = true;
+    inline bool statsEnableApi = false;
 
-    // [update] - self-update check on startup (staged for next Steam launch).
-    inline bool updateEnabled = true;
+    // [update] - managed externally by NotiTools desktop client.
+    inline bool updateEnabled = false;
 
     // [donate] - mint manifest request codes on request for depots this account
     // owns. Codes are bound to (depot, manifest) and rotate within minutes, so

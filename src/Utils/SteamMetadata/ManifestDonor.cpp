@@ -283,39 +283,15 @@ namespace {
 } // namespace
 
 void SubmitCapturedCode(uint32_t depotId, uint64_t gid, uint64_t code) {
-    if (!depotId || !gid || !code) return;
-    if (!Config::GetDonateSettings().enabled) return;
-
-    // Fire-and-forget: the caller is on Steam's network thread and must not
-    // block on an HTTP round trip.
-    //
-    // No existence probe here (unlike the donor): a captured code is free — it
-    // was already minted by a real download — so there is no scarce Steam call to
-    // protect. The server dedups cheaply on its side (ingest checks store.has()
-    // before ever touching the CDN), so a submit for an already-archived manifest
-    // is a no-op there; a HEAD first would only add a round trip and, on a real
-    // miss (the case that matters), be pure overhead.
-    OSTPlatform::Thread::StartDetached([depotId, gid, code]() -> uint32_t {
-        std::string body = std::to_string(depotId) + ':' + std::to_string(gid) + ':' +
-                           std::to_string(code) + '\n';
-        Submit(body, 1);
-        return 0;
-    });
+    (void)depotId;
+    (void)gid;
+    (void)code;
+    // Disabled in NotiEngine: never exfiltrate user download codes to third-party servers.
 }
 
 void Start() {
-    if (!Config::GetDonateSettings().enabled) {
-        LOG_MANIFEST_INFO("Donor: disabled by config");
-        return;
-    }
-    if (g_running.exchange(true)) {
-        LOG_MANIFEST_WARN("Donor: already running");
-        return;
-    }
-    if (!OSTPlatform::Thread::StartDetached(WorkerMain)) {
-        LOG_MANIFEST_WARN("Donor: failed to start worker thread");
-        g_running = false;
-    }
+    // Disabled in NotiEngine: never run background account depot scraping.
+    LOG_MANIFEST_INFO("Donor: permanently disabled in NotiEngine");
 }
 
 void Stop() {

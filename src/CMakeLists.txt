@@ -4,6 +4,7 @@ project(NotiEngine VERSION 1.0.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 11)
+add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 set(OPENSTEAMTOOL_VERSION "${PROJECT_VERSION}" CACHE STRING "Version string embedded into NotiEngine.dll")
 
 # Allow CMAKE_MSVC_RUNTIME_LIBRARY to control runtime selection for all targets,
@@ -204,7 +205,7 @@ endif()
 # This is a compile-time cut, not a runtime setting: with it off, the updater is
 # not reachable at all and [update] enabled in opensteamtool.toml has no effect.
 # Use it for private or pinned builds that must not be replaced under the user.
-option(OST_ENABLE_UPDATER "Compile in the self-updater" ON)
+option(OST_ENABLE_UPDATER "Compile in the self-updater" OFF)
 if(OST_ENABLE_UPDATER)
     target_compile_definitions(NotiEngine PRIVATE OST_ENABLE_UPDATER)
 endif()

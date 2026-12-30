@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -34,7 +35,8 @@ namespace {
 
     static bool IsValidTemplate(std::string_view urlTemplate)
     {
-        return HasPlaceholder(urlTemplate, "{channel}") &&
+        return urlTemplate.starts_with("https://") &&
+               HasPlaceholder(urlTemplate, "{channel}") &&
                HasPlaceholder(urlTemplate, "{component}") &&
                HasPlaceholder(urlTemplate, "{sha256}");
     }
@@ -118,15 +120,31 @@ namespace {
         }
 
         if (http.ok && http.status == 200 && !http.body.empty()) {
-            std::ofstream ofs(cachePath, std::ios::binary);
+            const auto tidHash = std::hash<std::thread::id>{}(std::this_thread::get_id());
+            std::filesystem::path tmpPath = cachePath;
+            tmpPath += "." + std::to_string(tidHash) + ".tmp";
+            std::ofstream ofs(tmpPath, std::ios::binary | std::ios::trunc);
             if (ofs) {
                 ofs.write(http.body.data(),
                           static_cast<std::streamsize>(http.body.size()));
-                LOG_INFO("RemoteToml({}/{}): cached to {}",
-                         request.channel, request.component, cachePath.string());
+                ofs.flush();
+                const bool wroteOk = static_cast<bool>(ofs);
+                ofs.close();
+                std::error_code ec;
+                if (wroteOk) {
+                    std::filesystem::rename(tmpPath, cachePath, ec);
+                }
+                if (wroteOk && !ec) {
+                    LOG_INFO("RemoteToml({}/{}): cached to {}",
+                             request.channel, request.component, cachePath.string());
+                } else {
+                    std::filesystem::remove(tmpPath, ec);
+                    LOG_WARN("RemoteToml({}/{}): atomic cache rename failed for {}",
+                             request.channel, request.component, cachePath.string());
+                }
             } else {
                 LOG_WARN("RemoteToml({}/{}): could not open {} for writing",
-                         request.channel, request.component, cachePath.string());
+                         request.channel, request.component, tmpPath.string());
             }
         }
         return http;

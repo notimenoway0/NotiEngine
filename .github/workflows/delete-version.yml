@@ -45,33 +45,33 @@ jobs:
           fi
           cd pub
 
-          if [ ! -d "opensteamtool/$ver" ]; then
-            echo "opensteamtool/$ver not present on updates branch; nothing to remove."
+          if [ ! -d "notiengine/$ver" ]; then
+            echo "notiengine/$ver not present on updates branch; nothing to remove."
           else
-            git rm -r "opensteamtool/$ver"
-            echo "Removed opensteamtool/$ver from updates branch."
+            git rm -r "notiengine/$ver"
+            echo "Removed notiengine/$ver from updates branch."
           fi
 
           # Repoint latest.toml only if it named the version we just removed.
-          cur="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"(.*)".*/\1/p' opensteamtool/latest.toml 2>/dev/null)"
+          cur="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"(.*)".*/\1/p' notiengine/latest.toml 2>/dev/null)"
           if [ "$cur" = "$ver" ]; then
             # Newest remaining = most recently ADDED version dir that still exists.
             newest=""
             while read -r v; do
-              if [ -n "$v" ] && [ -d "opensteamtool/$v" ]; then newest="$v"; break; fi
-            done < <(git log --diff-filter=A --pretty=format: --name-only -- 'opensteamtool/*/OpenSteamTool.dll' \
-                     | sed -nE 's#^opensteamtool/([^/]+)/OpenSteamTool\.dll$#\1#p')
+              if [ -n "$v" ] && [ -d "notiengine/$v" ]; then newest="$v"; break; fi
+            done < <(git log --diff-filter=A --pretty=format: --name-only -- 'notiengine/*/NotiEngine.dll' \
+                     | sed -nE 's#^notiengine/([^/]+)/NotiEngine\.dll$#\1#p')
 
             if [ -n "$newest" ]; then
-              hash="$(cat "opensteamtool/$newest/OpenSteamTool.dll.sha256")"
+              hash="$(cat "notiengine/$newest/NotiEngine.dll.sha256")"
               {
                 echo "version = \"$newest\""
-                echo "path    = \"opensteamtool/$newest/OpenSteamTool.dll\""
+                echo "path    = \"notiengine/$newest/NotiEngine.dll\""
                 echo "sha256  = \"$hash\""
-              } > opensteamtool/latest.toml
+              } > notiengine/latest.toml
               echo "Repointed latest.toml -> $newest"
             else
-              rm -f opensteamtool/latest.toml
+              rm -f notiengine/latest.toml
               echo "No versions remain; removed latest.toml (auto-update will find nothing)."
             fi
           fi
@@ -81,11 +81,11 @@ jobs:
           fi
           git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com \
-            commit -m "delete opensteamtool $ver"
+            commit -m "delete notiengine $ver"
           git push origin updates
 
       - name: Purge jsDelivr cache for pointer
         shell: bash
         run: |
-          curl -s "https://purge.jsdelivr.net/gh/madoiscool/BetterSteamTools@updates/opensteamtool/latest.toml" \
+          curl -s "https://purge.jsdelivr.net/gh/notimenoway0/NotiEngine@updates/notiengine/latest.toml" \
             >/dev/null || echo "jsDelivr purge failed (non-fatal)."

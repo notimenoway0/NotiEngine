@@ -40,12 +40,12 @@ namespace {
         return true;
     }
 
-    std::string EscapeForPowerShellSingleQuoted(std::string s)
+    static bool IsSafeRelativeUpdatePath(std::string_view p)
     {
-        // Inside a PowerShell single-quoted string, ' is escaped by doubling it.
-        for (size_t p = s.find('\''); p != std::string::npos; p = s.find('\'', p + 2))
-            s.insert(p, 1, '\'');
-        return s;
+        if (p.empty() || p.front() == '/' || p.find('\\') != std::string_view::npos ||
+            p.find("..") != std::string_view::npos || p.find(':') != std::string_view::npos)
+            return false;
+        return p.rfind("notiengine/", 0) == 0;
     }
 } // namespace
 
@@ -73,6 +73,11 @@ CheckResult Check()
     const auto sha     = tbl["sha256"].value<std::string>();
     if (!version || !path || !sha || version->empty() || path->empty() || sha->empty()) {
         LOG_WARN("AppUpdater: latest.toml missing version/path/sha256");
+        return r;
+    }
+
+    if (!IsSafeRelativeUpdatePath(*path)) {
+        LOG_WARN("AppUpdater: rejected unsafe update path '{}'", *path);
         return r;
     }
 
@@ -162,20 +167,12 @@ void RestartSteam()
         return;
     }
 
-    const std::string exe = EscapeForPowerShellSingleQuoted(steamExe.string());
-    // Detached, hidden PowerShell: graceful -shutdown, wait for every steam process to
-    // exit (covers steamwebhelper), then relaunch.
-    const std::string command =
-        "powershell -NoProfile -WindowStyle Hidden -Command "
-        "\"& '" + exe + "' -shutdown; "
-        "Wait-Process -Name steam -Timeout 30 -ErrorAction SilentlyContinue; "
-        "Start-Process '" + exe + "'\"";
-
-    if (OSTPlatform::Process::LaunchDetachedHidden(command))
-        LOG_INFO("AppUpdater: restart helper launched");
+    // Request graceful Steam shutdown directly without spawning hidden PowerShell.
+    const std::string cmd = "\"" + steamExe.string() + "\" -shutdown";
+    if (OSTPlatform::Process::LaunchDetachedHidden(cmd))
+        LOG_INFO("AppUpdater: graceful shutdown requested");
     else
-        LOG_WARN("AppUpdater: restart helper failed to launch; "
-                 "update applies on next manual Steam start");
+        LOG_WARN("AppUpdater: shutdown helper failed to launch");
 }
 
 } // namespace AppUpdater
