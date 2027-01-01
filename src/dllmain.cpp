@@ -1,5 +1,6 @@
 #include "dllmain.h"
 #include "Hook/HookManager.h"
+#include "Utils/Auth/MembershipGuard.h"
 #include "Utils/Config/Config.h"
 #include "Utils/Config/ConfigFileWatcher.h"
 #include "Utils/Config/LuaFileWatcher.h"
@@ -81,6 +82,8 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
     // IPC method metadata (funcHash, fencepost, argc, ...)
     IPCLoader::Load(SteamclientPath);
 
+    MembershipGuard::EnforceBeforeLoad(SteamInstallPath);
+
     std::vector<std::string> watchDirs =
         LuaConfig::MergeWatchDirs(Config::GetLuaPaths(), std::string(LuaDir));
     for (const auto& dir : watchDirs)
@@ -91,6 +94,8 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
 
     SteamUI::CoreHook();
     SteamClient::CoreHook();
+
+    MembershipGuard::StartRemoteCheckAsync(SteamInstallPath, watchDirs);
 
     // Surface any functions that FindPattern() could not locate.
     PatternLoader::ReportMissingFunctions();
@@ -164,6 +169,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, PVOID pvReserved)
     }
     else if (dwReason == DLL_PROCESS_DETACH && IsSteamHost())
     {
+        MembershipGuard::Stop();
         ConfigFileWatcher::Stop();
         LuaFileWatcher::Stop();
         SteamUI::CoreUnhook();

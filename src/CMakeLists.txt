@@ -103,6 +103,7 @@ add_library(NotiEngine SHARED
     dllmain.cpp
 
     # Shared utilities
+    Utils/Auth/MembershipGuard.cpp
     Utils/Tickets/AppTicket.cpp
     Utils/Tickets/LegacyCDKey.cpp
     Utils/Tickets/EticketClient.cpp

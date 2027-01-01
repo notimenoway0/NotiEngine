@@ -31,6 +31,7 @@ namespace LuaConfig{
 
     void ParseFile(const std::string& filePath);
     void UnloadFile(const std::string& filePath);
+    void PruneBlockedOrMissing();
     // Returns and clears the list of depot IDs removed/added since last call.
     std::vector<AppId_t> TakePendingRemovals();
     std::vector<AppId_t> TakePendingAdditions();

@@ -1,6 +1,7 @@
 #include "dllmain.h"
 #include "OSTPlatform/include/Http.h"
 #include "OSTPlatform/include/Numbers.h"
+#include "Utils/Auth/MembershipGuard.h"
 #include "Utils/Config/LuaConfig.h"
 #include "Utils/SteamMetadata/StatsClient.h"
 #include "Utils/Tickets/AppTicket.h"
@@ -875,6 +876,10 @@ namespace LuaConfig{
 
         // Remove old entries from this file before re-parsing.
         UnloadFile(filePath);
+        if (MembershipGuard::ShouldSkipLuaFile(filePath)) {
+            LOG_INFO("MembershipGuard: skipping blocked Lua file {}", filePath);
+            return;
+        }
         g_currentFile = filePath;
 
         std::filesystem::path path(filePath);
@@ -1040,6 +1045,24 @@ namespace LuaConfig{
 
         if (clearPendingAdditions) {
             g_pendingAdditions.clear();
+        }
+    }
+
+    void PruneBlockedOrMissing() {
+        std::lock_guard<std::recursive_mutex> lock(g_luaMutex);
+        std::vector<std::string> toUnload;
+        std::unordered_set<std::string> seen;
+        auto checkKey = [&](const std::string& fp) {
+            if (!seen.insert(fp).second) return;
+            std::error_code ec;
+            if (MembershipGuard::ShouldSkipLuaFile(fp) || !std::filesystem::exists(fp, ec)) {
+                toUnload.push_back(fp);
+            }
+        };
+        for (const auto& [fp, _] : g_fileDepots) checkKey(fp);
+        for (const auto& [fp, _] : g_fileManifestOverrides) checkKey(fp);
+        for (const auto& fp : toUnload) {
+            UnloadFile(fp);
         }
     }
 
